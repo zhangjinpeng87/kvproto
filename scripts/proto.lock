@@ -27024,6 +27024,415 @@
       }
     },
     {
+      "protopath": "tessera_coprocessor.proto",
+      "def": {
+        "enums": [
+          {
+            "name": "ExprType",
+            "enum_fields": [
+              {
+                "name": "EXPR_TYPE_UNSPECIFIED"
+              },
+              {
+                "name": "CONST",
+                "integer": 1
+              },
+              {
+                "name": "COLUMN",
+                "integer": 2
+              },
+              {
+                "name": "EQ",
+                "integer": 3
+              },
+              {
+                "name": "NE",
+                "integer": 4
+              },
+              {
+                "name": "LT",
+                "integer": 5
+              },
+              {
+                "name": "LE",
+                "integer": 6
+              },
+              {
+                "name": "GT",
+                "integer": 7
+              },
+              {
+                "name": "GE",
+                "integer": 8
+              },
+              {
+                "name": "AND",
+                "integer": 9
+              },
+              {
+                "name": "OR",
+                "integer": 10
+              },
+              {
+                "name": "NOT",
+                "integer": 11
+              },
+              {
+                "name": "IS_NULL",
+                "integer": 12
+              },
+              {
+                "name": "IS_DISTINCT_FROM",
+                "integer": 13
+              },
+              {
+                "name": "IN_LIST",
+                "integer": 14
+              },
+              {
+                "name": "IS_TRUE",
+                "integer": 15
+              },
+              {
+                "name": "IS_FALSE",
+                "integer": 16
+              },
+              {
+                "name": "IS_UNKNOWN",
+                "integer": 17
+              },
+              {
+                "name": "CAST",
+                "integer": 18
+              }
+            ]
+          },
+          {
+            "name": "AggKind",
+            "enum_fields": [
+              {
+                "name": "AGG_KIND_UNSPECIFIED"
+              },
+              {
+                "name": "COUNT_STAR",
+                "integer": 1
+              },
+              {
+                "name": "COUNT",
+                "integer": 2
+              },
+              {
+                "name": "SUM",
+                "integer": 3
+              },
+              {
+                "name": "AVG",
+                "integer": 4
+              },
+              {
+                "name": "MIN",
+                "integer": 5
+              },
+              {
+                "name": "MAX",
+                "integer": 6
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "name": "DagRequest",
+            "fields": [
+              {
+                "id": 1,
+                "name": "version",
+                "type": "uint32"
+              },
+              {
+                "id": 2,
+                "name": "columns",
+                "type": "ColumnInfo",
+                "is_repeated": true
+              },
+              {
+                "id": 3,
+                "name": "selection",
+                "type": "Expr",
+                "is_repeated": true
+              },
+              {
+                "id": 4,
+                "name": "limit",
+                "type": "Limit"
+              },
+              {
+                "id": 5,
+                "name": "top_n",
+                "type": "TopN"
+              },
+              {
+                "id": 6,
+                "name": "aggregation",
+                "type": "Aggregation"
+              }
+            ]
+          },
+          {
+            "name": "ColumnInfo",
+            "fields": [
+              {
+                "id": 1,
+                "name": "physical_id",
+                "type": "uint32"
+              },
+              {
+                "id": 2,
+                "name": "type_oid",
+                "type": "uint32"
+              },
+              {
+                "id": 3,
+                "name": "missing_value",
+                "type": "Value"
+              }
+            ]
+          },
+          {
+            "name": "Value",
+            "fields": [
+              {
+                "id": 1,
+                "name": "is_null",
+                "type": "bool"
+              },
+              {
+                "id": 2,
+                "name": "data",
+                "type": "bytes"
+              }
+            ]
+          },
+          {
+            "name": "Expr",
+            "fields": [
+              {
+                "id": 1,
+                "name": "tp",
+                "type": "ExprType"
+              },
+              {
+                "id": 2,
+                "name": "type_oid",
+                "type": "uint32"
+              },
+              {
+                "id": 3,
+                "name": "value",
+                "type": "Value"
+              },
+              {
+                "id": 4,
+                "name": "column",
+                "type": "uint32"
+              },
+              {
+                "id": 5,
+                "name": "children",
+                "type": "Expr",
+                "is_repeated": true
+              },
+              {
+                "id": 6,
+                "name": "compare_type_oid",
+                "type": "uint32"
+              },
+              {
+                "id": 7,
+                "name": "negated",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "Limit",
+            "fields": [
+              {
+                "id": 1,
+                "name": "limit",
+                "type": "uint64"
+              }
+            ]
+          },
+          {
+            "name": "SortKey",
+            "fields": [
+              {
+                "id": 1,
+                "name": "expr",
+                "type": "Expr"
+              },
+              {
+                "id": 2,
+                "name": "descending",
+                "type": "bool"
+              },
+              {
+                "id": 3,
+                "name": "nulls_first",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "TopN",
+            "fields": [
+              {
+                "id": 1,
+                "name": "keys",
+                "type": "SortKey",
+                "is_repeated": true
+              },
+              {
+                "id": 2,
+                "name": "limit",
+                "type": "uint64"
+              }
+            ]
+          },
+          {
+            "name": "AggFunc",
+            "fields": [
+              {
+                "id": 1,
+                "name": "kind",
+                "type": "AggKind"
+              },
+              {
+                "id": 2,
+                "name": "arg",
+                "type": "Expr"
+              }
+            ]
+          },
+          {
+            "name": "Aggregation",
+            "fields": [
+              {
+                "id": 1,
+                "name": "group_by",
+                "type": "Expr",
+                "is_repeated": true
+              },
+              {
+                "id": 2,
+                "name": "aggs",
+                "type": "AggFunc",
+                "is_repeated": true
+              }
+            ]
+          },
+          {
+            "name": "KvPair",
+            "fields": [
+              {
+                "id": 1,
+                "name": "key",
+                "type": "bytes"
+              },
+              {
+                "id": 2,
+                "name": "value",
+                "type": "bytes"
+              }
+            ]
+          },
+          {
+            "name": "ExecStats",
+            "fields": [
+              {
+                "id": 1,
+                "name": "scanned_rows",
+                "type": "uint64"
+              },
+              {
+                "id": 2,
+                "name": "returned_rows",
+                "type": "uint64"
+              }
+            ]
+          },
+          {
+            "name": "DagResponse",
+            "fields": [
+              {
+                "id": 1,
+                "name": "rows",
+                "type": "KvPair",
+                "is_repeated": true
+              },
+              {
+                "id": 2,
+                "name": "partial_rows",
+                "type": "bytes",
+                "is_repeated": true
+              },
+              {
+                "id": 3,
+                "name": "stats",
+                "type": "ExecStats"
+              }
+            ]
+          }
+        ],
+        "imports": [
+          {
+            "path": "gogoproto/gogo.proto"
+          },
+          {
+            "path": "rustproto.proto"
+          }
+        ],
+        "package": {
+          "name": "tessera_coprocessor"
+        },
+        "options": [
+          {
+            "name": "java_package",
+            "value": "org.tikv.kvproto"
+          },
+          {
+            "name": "(gogoproto.goproto_sizecache_all)",
+            "value": "false"
+          },
+          {
+            "name": "(gogoproto.goproto_unkeyed_all)",
+            "value": "false"
+          },
+          {
+            "name": "(gogoproto.goproto_unrecognized_all)",
+            "value": "false"
+          },
+          {
+            "name": "(gogoproto.marshaler_all)",
+            "value": "true"
+          },
+          {
+            "name": "(gogoproto.sizer_all)",
+            "value": "true"
+          },
+          {
+            "name": "(gogoproto.unmarshaler_all)",
+            "value": "true"
+          },
+          {
+            "name": "(rustproto.lite_runtime_all)",
+            "value": "true"
+          }
+        ]
+      }
+    },
+    {
       "protopath": "tikvpb.proto",
       "def": {
         "messages": [

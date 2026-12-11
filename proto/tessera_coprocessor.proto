@@ -1,0 +1,178 @@
+syntax = "proto3";
+package tessera_coprocessor;
+
+import "gogoproto/gogo.proto";
+import "rustproto.proto";
+
+option java_package = "org.tikv.kvproto";
+option (gogoproto.goproto_sizecache_all) = false;
+option (gogoproto.goproto_unkeyed_all) = false;
+option (gogoproto.goproto_unrecognized_all) = false;
+option (gogoproto.marshaler_all) = true;
+option (gogoproto.sizer_all) = true;
+option (gogoproto.unmarshaler_all) = true;
+option (rustproto.lite_runtime_all) = true;
+
+// TesseraSQL coprocessor payload carried inside coprocessor.Request.data.
+//
+// Outer envelope:
+//   - coprocessor.Request.tp          = 201 (REQ_TYPE_TESSERA_DAG)
+//   - coprocessor.Request.ranges      = region-clipped ranges of a table's primary index
+//   - coprocessor.Request.start_ts    = the statement's read timestamp
+//   - coprocessor.Request.paging_size = rows to scan before returning (0: no paging)
+//   - coprocessor.Request.data        = serialized DagRequest
+//
+// coprocessor.Response.data holds a serialized DagResponse. When the executor
+// stops before the end of the request ranges, coprocessor.Response.range is
+// the processed part [start, resume_key) and the client continues from
+// resume_key. An unset range means every request range was processed.
+//
+// TesseraSQL uses its own key and row encodings and PostgreSQL semantics,
+// not tipb or TiDB/MySQL semantics. Every value on the wire (constants,
+// missing column values, aggregate states) uses TesseraSQL's row value
+// encoding of the PostgreSQL type named next to it. See TesseraSQL design
+// chapter 13 (docs/technical-design/13-storage-pushdown.md).
+
+message DagRequest {
+  // Contract version. Start from 1.
+  uint32 version = 1;
+
+  // Columns the executors read from stored row values. Expressions refer to
+  // them by position in this list.
+  repeated ColumnInfo columns = 2;
+
+  // Conjuncts: a row qualifies when every one evaluates to TRUE.
+  repeated Expr selection = 3;
+
+  // At most one of limit, top_n and aggregation is set.
+  Limit limit = 4;
+  TopN top_n = 5;
+  Aggregation aggregation = 6;
+}
+
+message ColumnInfo {
+  // Physical column ID inside the stored row value.
+  uint32 physical_id = 1;
+  // PostgreSQL type OID to decode the column as.
+  uint32 type_oid = 2;
+  // Value of rows stored before the column existed (NULL when unset).
+  Value missing_value = 3;
+}
+
+// A value of the type named by the surrounding message.
+message Value {
+  bool is_null = 1;
+  // TesseraSQL's row value encoding of the value (empty when is_null).
+  bytes data = 2;
+}
+
+enum ExprType {
+  EXPR_TYPE_UNSPECIFIED = 0;
+  // A constant: value, of type type_oid.
+  CONST = 1;
+  // A column: column (an index into DagRequest.columns).
+  COLUMN = 2;
+  // Comparisons of children[0] and children[1], both of compare_type_oid.
+  // NULL if either operand is NULL.
+  EQ = 3;
+  NE = 4;
+  LT = 5;
+  LE = 6;
+  GT = 7;
+  GE = 8;
+  // Three-valued logic over boolean children.
+  AND = 9;
+  OR = 10;
+  NOT = 11;
+  // children[0] IS NULL, or IS NOT NULL when negated.
+  IS_NULL = 12;
+  // children[0] IS DISTINCT FROM children[1], or IS NOT DISTINCT FROM when
+  // negated; operands of compare_type_oid.
+  IS_DISTINCT_FROM = 13;
+  // children[0] IN (children[1..]), or NOT IN when negated, with
+  // PostgreSQL's NULL semantics; operands of compare_type_oid.
+  IN_LIST = 14;
+  // children[0] IS TRUE / IS FALSE / IS UNKNOWN, or IS NOT ... when negated.
+  IS_TRUE = 15;
+  IS_FALSE = 16;
+  IS_UNKNOWN = 17;
+  // children[0] cast to type_oid. Only integer widening is defined.
+  CAST = 18;
+}
+
+message Expr {
+  ExprType tp = 1;
+  // Result type of the expression.
+  uint32 type_oid = 2;
+  // CONST.
+  Value value = 3;
+  // COLUMN.
+  uint32 column = 4;
+  repeated Expr children = 5;
+  // Comparison type of comparisons, IS_DISTINCT_FROM and IN_LIST.
+  uint32 compare_type_oid = 6;
+  bool negated = 7;
+}
+
+message Limit {
+  // Stop after this many qualifying rows.
+  uint64 limit = 1;
+}
+
+message SortKey {
+  Expr expr = 1;
+  bool descending = 2;
+  bool nulls_first = 3;
+}
+
+message TopN {
+  repeated SortKey keys = 1;
+  // Keep this many rows; ties keep scan order.
+  uint64 limit = 2;
+}
+
+enum AggKind {
+  AGG_KIND_UNSPECIFIED = 0;
+  // Partial state: [count int8].
+  COUNT_STAR = 1;
+  COUNT = 2;
+  // Integer arguments only. Partial state: [count int8, sum numeric].
+  SUM = 3;
+  AVG = 4;
+  // Partial state: [count int8, value of the argument type]. A tie keeps the
+  // earlier value in scan order.
+  MIN = 5;
+  MAX = 6;
+}
+
+message AggFunc {
+  AggKind kind = 1;
+  // Unset for COUNT_STAR.
+  Expr arg = 2;
+}
+
+message Aggregation {
+  repeated Expr group_by = 1;
+  repeated AggFunc aggs = 2;
+}
+
+message KvPair {
+  bytes key = 1;
+  bytes value = 2;
+}
+
+message ExecStats {
+  uint64 scanned_rows = 1;
+  uint64 returned_rows = 2;
+}
+
+message DagResponse {
+  // Limit, top-N and selection-only requests: qualifying rows as stored, in
+  // key order (top-N: in sort order).
+  repeated KvPair rows = 1;
+  // Aggregation: one row per group in first-appearance order, in
+  // TesseraSQL's row value format with column IDs 0..n-1: the group keys,
+  // then each aggregate's partial state.
+  repeated bytes partial_rows = 2;
+  ExecStats stats = 3;
+}
